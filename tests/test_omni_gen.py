@@ -1,5 +1,7 @@
 import importlib
+import json
 import sys
+import types
 from pathlib import Path
 from unittest import mock
 
@@ -7,6 +9,20 @@ import torch
 
 _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT.parent))
+
+_comfy = types.ModuleType("comfy_api")
+_latest = types.ModuleType("comfy_api.latest")
+
+
+class _FakeVideoFromFile:
+    def __init__(self, file):
+        self.file = file
+
+
+_latest.VideoFromFile = _FakeVideoFromFile
+_comfy.latest = _latest
+sys.modules.setdefault("comfy_api", _comfy)
+sys.modules.setdefault("comfy_api.latest", _latest)
 
 omni_gen = importlib.import_module(f"{_ROOT.name}.nodes.omni_gen")
 OmniFlashGen = omni_gen.OmniFlashGen
@@ -50,6 +66,9 @@ class _FakeInteraction:
     id = "interaction-123"
     output_video = object()
 
+    def model_dump_json(self):
+        return '{"id": "interaction-123", "output_video": {"uri": "https://example.com/video.mp4"}}'
+
 
 class _FakeInteractions:
     def __init__(self):
@@ -79,7 +98,7 @@ _REQUIRED = dict(
 )
 
 
-def _generate(video=None, prompt="", **overrides):
+def _generate(video=None, prompt="", return_outputs=False, **overrides):
     client = _FakeClient()
     params = {**_REQUIRED, **overrides}
     patches = [
@@ -96,10 +115,12 @@ def _generate(video=None, prompt="", **overrides):
     for p in patches:
         p.start()
     try:
-        OmniFlashGen().generate(prompt=prompt, video=video, **params)
+        result = OmniFlashGen().generate(prompt=prompt, video=video, **params)
     finally:
         for p in patches:
             p.stop()
+    if return_outputs:
+        return result
     return client.interactions.bodies[-1]
 
 
@@ -146,6 +167,15 @@ def test_generate_frames_only_does_not_raise():
     assert len(image_parts) == 2
 
 
+def test_generate_returns_video_and_interaction_json():
+    result = _generate(video=_FakeVideo(4.0), prompt="restyle it", return_outputs=True)
+    assert len(result) == 5
+    assert result[2] == "interaction-123"
+    assert result[3] is not None
+    data = json.loads(result[4])
+    assert data["id"] == "interaction-123"
+
+
 if __name__ == "__main__":
     test_build_prompt_with_video_and_refs()
     test_build_prompt_text_only()
@@ -154,4 +184,5 @@ if __name__ == "__main__":
     test_generate_edit_without_video_raises()
     test_generate_empty_input_raises()
     test_generate_frames_only_does_not_raise()
+    test_generate_returns_video_and_interaction_json()
     print("ALL TESTS PASSED")

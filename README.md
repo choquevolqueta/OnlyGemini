@@ -17,8 +17,12 @@ A small, focused pack of [ComfyUI](https://github.com/comfyanonymous/ComfyUI) cu
 | `NanoBananaGen` | **OG NanoBanana Generate** | image/generation | ✅ Gemini | Text-to-image and image editing (img2img), up to 5 reference images |
 | `LaMaRefill` | **OG LaMa Refill** | image/editing | ❌ Local | Inpainting: remove objects with a mask (LaMa, no internet) |
 | `GeminiOrchestrate` | **OG Gemini Orchestrate** | image/generation | ✅ Gemini | Compose one scene from a background + up to 5 references |
-| `VeoGenerate` | **OG Veo Generate** | video/generation | ✅ Gemini | Veo video generation (text2video, first+last, ingredients, extension) |
+| `VeoGenerate` | **OG Veo Generate** | video/generation | ✅ Gemini | Veo video generation (text2video, first+last, ingredients, extension) — legacy |
 | `OmniFlashGen` | **OG Omni Flash** | video/generation | ✅ Gemini | Edit/restyle an existing video with Gemini Omni Flash + up to 6 reference images |
+| `OGCapture` | **OG Capture** | video | ✅ Gemini | Save a video with its Omni `interaction_id` and response JSON in one output node |
+
+> **Veo is legacy.** It requires an API key with Veo access, which is not available
+> in every account. New video workflows should use `OG Omni Flash`.
 
 ---
 
@@ -157,7 +161,9 @@ The pack's video-editing node, built on **Gemini Omni Flash** (`gemini-omni-1.1-
 
 **Inputs:** `prompt`, `model`, `task`, `aspect_ratio`, `resolution`, `seed` (Omni *does* support a seed), `api_key`, optional `video` (VIDEO), `ref_image_1..6` (IMAGE), `first_frame`, `last_frame`, `previous_interaction_id`.
 
-**Outputs:** `frames` (list), `audio`, `interaction_id` (to chain edits).
+**Outputs:** `frames` (list), `audio`, `interaction_id` (to chain edits), `video` (raw 24 fps + audio), `interaction_json` (full Interactions API response).
+
+`video` is the raw Omni MP4 associated with `interaction_id`. `frames`/`audio` are for `CreateVideo` when you need a different fps; a re-timed video is a local derivative and does not carry the `interaction_id`.
 
 **Limits / caveats:**
 - Input video for editing is **10 s max**; longer clips are trimmed to the first 10 s.
@@ -165,6 +171,22 @@ The pack's video-editing node, built on **Gemini Omni Flash** (`gemini-omni-1.1-
 - Uploaded-video editing is **not available in the EEA / Switzerland / UK**.
 - Media containing recognizable people or minors is blocked by safety filters.
 - The result is **not frame-perfect**: the model regenerates guided by the input motion, so camera/action are preserved approximately, not pixel-exactly.
+
+### 6. OG Capture (`OGCapture`)
+
+Saves a video, its Omni `interaction_id`, and the full response JSON in one output node. It is designed to be run **focused**:
+
+1. Connect `video` (from `OmniFlashGen.video` or `CreateVideo.video`), `interaction_id`, and optionally `interaction_json`.
+2. Select only `OG Capture`.
+3. Use **Queue Selected Output Nodes** (or the execute button on the selection).
+
+It writes to the output directory:
+
+- `<prefix>_00001_.mp4`
+- `<prefix>_00001_.txt` — the `interaction_id`
+- `<prefix>_00001_.json` — the full response, when `save_json` is enabled and `interaction_json` is connected
+
+Because it is the output node, you do not need a separate `SaveText` and you do not need to run the whole workflow.
 
 ---
 
@@ -212,6 +234,12 @@ python tests/test_omni_gen.py
 The node modules live in `nodes/` and share helpers in `utils.py`. To add a node: create `nodes/<name>.py`, export `NODE_CLASS_MAPPINGS` + `NODE_DISPLAY_NAME_MAPPINGS`, and add the module name to `_node_modules` in `__init__.py`.
 
 ---
+
+## 1.2.0
+
+- Added `OG Capture` to save video + `interaction_id` + response JSON in one focused output node.
+- `OmniFlashGen` now outputs the raw `video` and the full `interaction_json`.
+- Veo is legacy; use Omni for new video workflows.
 
 ## 1.1.0
 

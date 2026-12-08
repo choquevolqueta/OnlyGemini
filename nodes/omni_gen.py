@@ -110,11 +110,11 @@ class OmniFlashGen:
             },
         }
 
-    RETURN_TYPES = ("IMAGE", "AUDIO", "STRING")
-    RETURN_NAMES = ("frames", "audio", "interaction_id")
+    RETURN_TYPES = ("IMAGE", "AUDIO", "STRING", "VIDEO", "STRING")
+    RETURN_NAMES = ("frames", "audio", "interaction_id", "video", "interaction_json")
     FUNCTION = "generate"
     CATEGORY = "video/generation"
-    OUTPUT_IS_LIST = (True, False, False)
+    OUTPUT_IS_LIST = (True, False, False, False, False)
 
     def generate(
         self,
@@ -199,7 +199,11 @@ class OmniFlashGen:
         audio = decode_audio(io.BytesIO(raw))
         if not frames:
             raise Exception("Failed to decode Omni video frames")
-        return ([torch.cat(frames, dim=0)], audio, interaction.id)
+
+        from comfy_api.latest import VideoFromFile
+
+        video = VideoFromFile(io.BytesIO(raw))
+        return ([torch.cat(frames, dim=0)], audio, interaction.id, video, interaction.model_dump_json())
 
 
 NODE_CLASS_MAPPINGS = {"OmniFlashGen": OmniFlashGen}

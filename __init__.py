@@ -8,6 +8,7 @@ _node_modules = [
     "image_compose",
     "video_gen",
     "omni_gen",
+    "og_capture",
 ]
 
 NODE_CLASS_MAPPINGS = {}
